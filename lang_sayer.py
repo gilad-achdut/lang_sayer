@@ -64,6 +64,7 @@ class WrongLanguageApp:
         self.speaker = speaker
         self._word = []
         self._last_warning = ("", 0.0)
+        self.paused = False
 
     def get_active_layout(self):
         """Return the active layout key ('en'/'he'/'ru') on Windows, else None."""
@@ -102,7 +103,7 @@ class WrongLanguageApp:
     def _on_key(self, event):  # pragma: no cover - Windows only
         import keyboard
 
-        if event.event_type != keyboard.KEY_DOWN:
+        if self.paused or event.event_type != keyboard.KEY_DOWN:
             return
         name = event.name
         if name is None:
@@ -118,12 +119,51 @@ class WrongLanguageApp:
             if self._word:
                 self._word.pop()
 
+    def _install_hook(self):  # pragma: no cover - Windows only
+        import keyboard
+
+        keyboard.hook(self._on_key)
+
     def run_hook(self):  # pragma: no cover - Windows only
         import keyboard
 
         logger.info("Language Sayer is running. Type normally; press Ctrl+C to quit.")
-        keyboard.hook(self._on_key)
+        self._install_hook()
         keyboard.wait()
+
+    def run_tray(self):  # pragma: no cover - Windows only
+        """Install the keyboard hook and sit in the system tray with a menu."""
+        import pystray
+        from PIL import Image, ImageDraw
+
+        def make_icon():
+            img = Image.new("RGB", (64, 64), "white")
+            draw = ImageDraw.Draw(img)
+            draw.rectangle((0, 0, 63, 31), fill=(0, 90, 200))    # top: language A
+            draw.rectangle((0, 32, 63, 63), fill=(200, 60, 40))  # bottom: language B
+            draw.text((20, 8), "A", fill="white")
+            draw.text((36, 36), "ש", fill="white")           # Hebrew shin
+            return img
+
+        def toggle_pause(icon, item):
+            self.paused = not self.paused
+            icon.update_menu()
+
+        def quit_app(icon, item):
+            import keyboard
+
+            keyboard.unhook_all()
+            icon.stop()
+
+        menu = pystray.Menu(
+            pystray.MenuItem(
+                lambda item: "Resume" if self.paused else "Pause", toggle_pause
+            ),
+            pystray.MenuItem("Quit", quit_app),
+        )
+        self._install_hook()
+        logger.info("Language Sayer is running in the system tray.")
+        pystray.Icon("LanguageSayer", make_icon(), "Language Sayer", menu).run()
 
     # --- Cross-platform simulation --------------------------------------------
 
@@ -161,12 +201,41 @@ def main(argv=None):
         default="en,he,ru",
         help="Comma-separated installed layouts. Default: en,he,ru.",
     )
+    parser.add_argument(
+        "--tray",
+        action="store_true",
+        help="Windows: run in the background with a system-tray icon (pause/quit).",
+    )
+    parser.add_argument(
+        "--install",
+        action="store_true",
+        help="Windows: register to start silently at login, then exit.",
+    )
+    parser.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="Windows: remove the start-at-login registration, then exit.",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
         level=logging.DEBUG if args.debug else logging.INFO,
         format="%(asctime)s - %(levelname)s - %(message)s",
     )
+
+    if args.install or args.uninstall:
+        import autostart
+
+        try:
+            if args.install:
+                cmd = autostart.install()
+                print(f"Installed. Language Sayer will start at login:\n  {cmd}")
+            else:
+                removed = autostart.uninstall()
+                print("Removed from startup." if removed else "Was not registered.")
+        except RuntimeError as exc:
+            print(exc)
+        return
 
     layouts = tuple(x.strip() for x in args.layouts.split(",") if x.strip())
     detector = WrongLanguageDetector(installed_layouts=layouts)
@@ -178,6 +247,8 @@ def main(argv=None):
                 "Keyboard hooking is Windows-only; running in --simulate mode instead."
             )
         app.run_simulation(args.active)
+    elif args.tray:  # pragma: no cover - Windows only
+        app.run_tray()
     else:  # pragma: no cover - Windows only
         app.run_hook()
 

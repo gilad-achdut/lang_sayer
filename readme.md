@@ -30,14 +30,26 @@ pip install -r requirements.txt
 
 ## Usage
 
-**Windows (live):**
+**Windows — always-on background (recommended):**
+
+```
+python lang_sayer.py --install     # start silently at every login
+python lang_sayer.py --tray        # start it now, in the system tray
+```
+
+`--install` registers it under your user account (no admin needed) to launch
+without a console window at login. `--tray` puts an icon in the system tray with
+**Pause** and **Quit** — it watches typing in every app until you quit.
+`python lang_sayer.py --uninstall` removes it from startup.
+
+**Windows — foreground (a console window, quit with Ctrl+C):**
 
 ```
 python lang_sayer.py
 ```
 
-Type normally. When a word looks like the wrong language you'll hear
-*"Wrong language. Did you mean Hebrew?"*. Press `Ctrl+C` to quit.
+Either way: type normally, and when a word looks like the wrong language you'll
+hear *"Wrong language. Did you mean Hebrew?"*.
 
 **Any OS (try the detection without hooking the keyboard):**
 
@@ -55,10 +67,15 @@ echo akuo | python lang_sayer.py --simulate --active en
 
 ## Options
 
+- `--tray` — Windows: run in the background with a system-tray icon (pause/quit).
+- `--install` / `--uninstall` — Windows: add/remove start-at-login registration.
 - `--simulate` — read words from stdin instead of hooking the keyboard.
 - `--active en|he|ru` — active layout used in simulation mode.
 - `--layouts en,he,ru` — which layouts you have installed.
 - `--debug` — verbose logging.
+
+> Note: the `keyboard` global hook may need the terminal to be run **as
+> Administrator** to see keystrokes in elevated apps.
 
 Detection tuning (word length, confidence gap) lives in
 `WrongLanguageDetector` in `detector.py`.
@@ -67,7 +84,8 @@ Detection tuning (word length, confidence gap) lives in
 
 - `keyboard_layouts.py` — position-based layout maps and transliteration.
 - `detector.py` — OS-independent detection engine.
-- `lang_sayer.py` — the runnable app (Windows hook + cross-platform simulation).
+- `lang_sayer.py` — the runnable app (Windows hook / tray + cross-platform simulation).
+- `autostart.py` — start-at-login registration (`--install` / `--uninstall`).
 - `test_detector.py` — tests (`python -m unittest test_detector`).
 
 ## License
