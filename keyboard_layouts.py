@@ -35,6 +35,28 @@ WINDOWS_LANG_IDS = {
     0x0809: "en",   # English - United Kingdom
 }
 
+# Primary language IDs (low 10 bits of a lang id) -> our layout keys. Used to
+# match any regional variant (e.g. every flavour of English) to one of ours.
+WINDOWS_PRIMARY_IDS = {
+    0x09: "en",
+    0x0D: "he",
+    0x19: "ru",
+}
+
+
+def windows_layout_key(lang_id):
+    """Map a Windows layout id (low word of an HKL) to a layout key, or None."""
+    return WINDOWS_LANG_IDS.get(lang_id) or WINDOWS_PRIMARY_IDS.get(lang_id & 0x3FF)
+
+
+def primary_language_id(layout_key):
+    """Representative primary language id for a layout key (for HKL matching)."""
+    for pid, key in WINDOWS_PRIMARY_IDS.items():
+        if key == layout_key:
+            return pid
+    return None
+
+
 # Build char -> physical-key-index tables once, per layout.
 _CHAR_TO_INDEX = {
     layout: {ch: i for i, ch in enumerate(chars)}

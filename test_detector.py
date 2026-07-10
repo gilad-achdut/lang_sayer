@@ -3,8 +3,9 @@
 
 import unittest
 
-from detector import WrongLanguageDetector
+from detector import Suggestion, WrongLanguageDetector
 from keyboard_layouts import transliterate
+from lang_sayer import WrongLanguageApp
 
 
 class TransliterationTests(unittest.TestCase):
@@ -56,6 +57,27 @@ class DetectorTests(unittest.TestCase):
 
     def test_short_words_are_ignored(self):
         self.assertIsNone(self.det.check_word("a", "en"))
+
+
+class CorrectionPlanTests(unittest.TestCase):
+    def _suggestion(self, typed="akuo", target="he", corrected="שלום"):
+        return Suggestion(typed, "en", target, corrected, 5.6)
+
+    def test_plan_replaces_word_and_separator(self):
+        plan = WrongLanguageApp.plan_correction("akuo", " ", self._suggestion())
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["backspaces"], len("akuo") + 1)  # word + space
+        self.assertEqual(plan["text"], "שלום ")
+        self.assertEqual(plan["target_layout"], "he")
+
+    def test_no_plan_after_enter(self):
+        # Enter may already have submitted the line -- too risky to rewrite.
+        self.assertIsNone(
+            WrongLanguageApp.plan_correction("akuo", "\n", self._suggestion())
+        )
+
+    def test_no_plan_without_suggestion(self):
+        self.assertIsNone(WrongLanguageApp.plan_correction("hello", " ", None))
 
 
 if __name__ == "__main__":
