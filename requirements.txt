@@ -1,0 +1,10 @@
+# Word-frequency scoring that powers wrong-language detection (all platforms).
+wordfreq>=3.0
+
+# Windows-only: global keyboard hook and Speech API access.
+keyboard>=0.13 ; sys_platform == "win32"
+pywin32>=306 ; sys_platform == "win32"
+
+# Windows-only: system-tray icon for background (--tray) mode.
+pystray>=0.19 ; sys_platform == "win32"
+Pillow>=9.0 ; sys_platform == "win32"
